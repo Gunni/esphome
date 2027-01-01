@@ -325,7 +325,9 @@ EAP_AUTH_SCHEMA = cv.All(
             ): wpa2_eap.validate_certificate,
             # Only validate as file first because we need the password to load it
             # Actual validation happens in validate_eap.
-            cv.Inclusive(CONF_KEY, "certificate_and_key"): cv.file_,
+            cv.Inclusive(CONF_KEY, "certificate_and_key"): cv.sensitive(
+                wpa2_eap.file_or_pem
+            ),
         }
     ),
     wpa2_eap.validate_eap,

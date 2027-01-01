@@ -1,12 +1,19 @@
 """Config-validation tests for the wifi component."""
 
+from pathlib import Path
+
 import pytest
 from voluptuous import Invalid
 
 from esphome import config
 from esphome.components.wifi import CONFIG_SCHEMA, _validate
+from esphome.components.wifi.wpa2_eap import read_relative_config_path
 from esphome.const import (
+    CONF_CERTIFICATE,
+    CONF_CERTIFICATE_AUTHORITY,
+    CONF_EAP,
     CONF_HIDDEN,
+    CONF_KEY,
     CONF_NETWORKS,
     CONF_PASSWORD,
     CONF_SSID,
@@ -46,6 +53,30 @@ def test_band_mode_select(variant: str, wifi: ConfigType, error: str | None) -> 
         assert not result.errors
     else:
         assert any(error in str(err) for err in result.errors)
+
+
+@pytest.mark.parametrize("as_text", [False, True])
+def test_eap_certificates_as_file_or_text(as_text: bool) -> None:
+    """The EAP certificates and key can be file paths or PEM text."""
+    certs = Path(__file__).parents[2] / "unit_tests/fixtures/bundle/assets/certs"
+    files = {
+        CONF_CERTIFICATE_AUTHORITY: certs / "ca_cert.pem",
+        CONF_CERTIFICATE: certs / "client_cert.pem",
+        CONF_KEY: certs / "client_key.pem",
+    }
+    eap = {k: v.read_text() if as_text else str(v) for k, v in files.items()}
+    result = config.validate_config(
+        {
+            "esphome": {"name": "wifi-test"},
+            "esp32": {"variant": "esp32"},
+            "wifi": {"ssid": "test", "eap": eap},
+        },
+        {},
+    )
+    assert not result.errors
+    validated = result["wifi"][CONF_NETWORKS][0][CONF_EAP]
+    for key, file in files.items():
+        assert read_relative_config_path(validated[key]) == file.read_text()
 
 
 def test_hidden_folded_into_networks() -> None:

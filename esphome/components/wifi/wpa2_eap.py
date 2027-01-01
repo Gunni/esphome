@@ -56,13 +56,21 @@ def wrapped_load_pem_private_key(value, password):
     return load_pem_private_key(value.encode("UTF-8"), password, default_backend())
 
 
+def file_or_pem(value: object) -> Path | str:
+    if str(value).startswith("-----BEGIN"):
+        return cv.string(value)
+    return cv.file_(value)
+
+
 def read_relative_config_path(value):
+    if str(value).startswith("-----BEGIN"):
+        return value
     # pylint: disable=unspecified-encoding
     return Path(CORE.relative_config_path(value)).read_text(encoding="utf-8")
 
 
 def _validate_load_certificate(value):
-    value = cv.file_(value)
+    value = file_or_pem(value)
     try:
         contents = read_relative_config_path(value)
         return wrapped_load_pem_x509_certificate(contents)
@@ -75,11 +83,11 @@ def validate_certificate(value):
     # but returns the parsed certificate object.  We re-call cv.file_()
     # to get the resolved path string that the bundle walker can discover.
     _validate_load_certificate(value)
-    return str(cv.file_(value))
+    return cv.string(file_or_pem(value))
 
 
 def _validate_load_private_key(key, cert_pw):
-    key = cv.file_(key)
+    key = file_or_pem(key)
     try:
         contents = read_relative_config_path(key)
         return wrapped_load_pem_private_key(contents, cert_pw)
